@@ -2,92 +2,484 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Post schedule</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Posts</title>
 <style>
-  :root {
-    --bg: #ffffff; --fg: #18181b; --muted: #71717a; --line: #e4e4e7; --card: #fafafa;
-    --ok: #15803d; --warn: #b45309; --bad: #b91c1c; --accent: #1d4ed8;
+:root {
+  --bg: #ffffff; --fg: #09090b; --muted: #71717a; --muted-bg: #f4f4f5; --line: #e4e4e7; --soft: #fafafa;
+  --ig-wash: rgba(253, 242, 248, .8); --ig-line: #fce7f3;
+  --blue-bg: #eff6ff; --blue: #1d4ed8; --amber-bg: #fffbeb; --amber: #b45309;
+  --green-bg: #ecfdf5; --green: #047857; --red-bg: #fef2f2; --red: #b91c1c; --red-line: #fca5a5;
+  --shadow: 0 1px 2px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #09090b; --fg: #fafafa; --muted: #a1a1aa; --muted-bg: #27272a; --line: #27272a; --soft: #111113;
+    --ig-wash: rgba(80, 7, 36, .3); --ig-line: rgba(131, 24, 67, .5);
+    --blue-bg: #172554; --blue: #93c5fd; --amber-bg: #451a03; --amber: #fcd34d;
+    --green-bg: #022c22; --green: #6ee7b7; --red-bg: #450a0a; --red: #fca5a5; --red-line: #7f1d1d;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
   }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f0f11; --fg: #f4f4f5; --muted: #a1a1aa; --line: #27272a; --card: #18181b;
-            --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --accent: #93c5fd; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; }
-  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 40px 0 12px; }
-  .sub { color: var(--muted); margin: 0; }
-  .day { margin-bottom: 24px; }
-  .day > h3 { font-size: 15px; margin: 0 0 8px; }
-  .slot { color: var(--muted); font-size: 13px; margin: 12px 0 6px; }
-  .post { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding: 12px;
-          border: 1px solid var(--line); border-radius: 10px; background: var(--card); margin-bottom: 8px; }
-  .thumb { width: 72px; height: 72px; border-radius: 6px; object-fit: cover; background: var(--line); }
-  .meta { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 4px 10px; }
-  .caption { margin: 4px 0 0; white-space: pre-line; overflow-wrap: anywhere;
-             display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-  .pill { font-weight: 600; }
-  .approved, .posted { color: var(--ok); } .draft { color: var(--warn); } .failed, .problem { color: var(--bad); }
-  .problem { font-size: 13px; margin: 4px 0 0; }
-  a { color: var(--accent); }
-  .empty { color: var(--muted); }
+}
+:root[data-theme="dark"] {
+  --bg: #09090b; --fg: #fafafa; --muted: #a1a1aa; --muted-bg: #27272a; --line: #27272a; --soft: #111113;
+  --ig-wash: rgba(80, 7, 36, .3); --ig-line: rgba(131, 24, 67, .5);
+  --blue-bg: #172554; --blue: #93c5fd; --amber-bg: #451a03; --amber: #fcd34d;
+  --green-bg: #022c22; --green: #6ee7b7; --red-bg: #450a0a; --red: #fca5a5; --red-line: #7f1d1d;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss01"; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.num { font-variant-numeric: tabular-nums; }
+.app { display: flex; flex-direction: column; height: 100svh; }
+
+/* Header: title, tabs, accounts */
+.top { display: flex; align-items: center; gap: 16px; padding: 0 24px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.brand { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; padding: 12px 0; }
+.tabs { display: flex; }
+.tab { position: relative; padding: 14px 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; transition: color .15s; }
+.tab:hover { color: var(--fg); }
+.tab[aria-current="true"] { color: var(--fg); font-weight: 500; }
+.tab[aria-current="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--fg); }
+.count { border-radius: 999px; background: var(--muted-bg); color: var(--muted); padding: 0 6px; font-size: 11px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; }
+.accounts { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.avatar { position: relative; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); display: inline-flex; align-items: center; justify-content: center; background: var(--bg); flex-shrink: 0; }
+.avatar::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; background: #10b981; border: 2px solid var(--bg); }
+.acct-name { font-size: 13px; color: var(--muted); }
+.ig { width: 16px; height: 16px; flex-shrink: 0; fill: #ff0069; }
+
+/* Toolbar */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 24px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.btn { border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; font-size: 13px; font-weight: 500; background: var(--bg); box-shadow: 0 1px 1px rgba(0,0,0,.03); }
+.btn:hover { background: var(--muted-bg); }
+.icon-btn { width: 32px; height: 32px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--fg); }
+.icon-btn:hover { background: var(--muted-bg); }
+.icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.label { margin-left: 4px; font-weight: 600; font-size: 14px; }
+.seg { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
+.seg button { padding: 4px 12px; font-size: 12px; border-radius: 4px; color: var(--muted); text-transform: capitalize; }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: var(--muted-bg); color: var(--fg); }
+.next { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.pulse { width: 7px; height: 7px; border-radius: 50%; background: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,.18); }
+
+.body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow: auto; }
+
+/* Month */
+.dow { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); background: var(--bg); border-bottom: 1px solid var(--line); }
+.dow div { padding: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .02em; border-right: 1px solid var(--line); }
+.dow div:last-child { border-right: 0; }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(122px, 1fr); min-height: calc(100% - 33px); }
+.cell { display: flex; flex-direction: column; gap: 3px; padding: 4px; min-width: 0; overflow: hidden; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.cell:nth-child(7n) { border-right: 0; }
+.cell.out { background: color-mix(in srgb, var(--muted-bg) 35%, transparent); }
+.daynum { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; }
+.out .daynum { color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.today .daynum, .dayhead .today { background: var(--fg); color: var(--bg); font-weight: 500; }
+.more { text-align: left; padding: 0 4px; font-size: 11px; font-weight: 500; color: var(--muted); }
+.more:hover { color: var(--fg); }
+
+/* Post cards: a soft Instagram wash, never a bar */
+.card { width: 100%; text-align: left; border: 1px solid var(--ig-line); background: var(--ig-wash); border-radius: 6px; transition: transform .15s, box-shadow .15s; min-width: 0; }
+.card:hover { transform: translateY(-1px); box-shadow: var(--shadow); }
+.card.quiet { background: transparent; border-style: dashed; border-color: var(--line); opacity: .7; }
+.card.bad { border-color: var(--red-line); }
+.card.xs { padding: 2px 6px; display: flex; align-items: center; gap: 4px; font-size: 11px; overflow: hidden; }
+.card.xs .ig { width: 12px; height: 12px; }
+.card .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.card .tm { color: var(--muted); white-space: nowrap; flex-shrink: 0; }
+.mark { width: 12px; height: 12px; flex-shrink: 0; stroke-width: 2.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.card.sm { padding: 6px; }
+.card.sm .row { display: flex; align-items: center; gap: 4px; font-size: 11px; }
+.card.sm .t { margin-top: 2px; font-size: 12.5px; }
+.card.sm .pills { margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px; }
+.card.lg { padding: 8px; display: flex; gap: 12px; }
+.card.lg .th { width: 60px; height: 75px; border-radius: 4px; flex-shrink: 0; }
+.card.lg .row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.card.lg .t { margin-top: 4px; font-size: 14px; }
+.card.lg .cap { font-size: 12px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
+.th { background: var(--muted-bg); overflow: hidden; }
+.th img, .th video { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 1px 6px; font-size: 10.5px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+.s-scheduled { background: var(--blue-bg); color: var(--blue); }
+.s-due { background: var(--amber-bg); color: var(--amber); }
+.s-draft { background: var(--muted-bg); color: var(--muted); }
+.s-problem, .s-failed { background: var(--red-bg); color: var(--red); }
+.s-published { background: var(--green-bg); color: var(--green); }
+.push { margin-left: auto; }
+
+/* Week / day: pickup rows */
+.slots { display: grid; min-width: fit-content; }
+.dayhead { position: sticky; top: 0; z-index: 2; background: var(--bg); display: flex; align-items: baseline; gap: 6px; padding: 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dayhead:last-child { border-right: 0; }
+.dayhead .wd { font-size: 12px; color: var(--muted); text-transform: uppercase; }
+.dayhead .dn { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 50%; font-size: 14px; font-weight: 500; }
+.corner { position: sticky; left: 0; top: 0; z-index: 3; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.slotname { position: sticky; left: 0; z-index: 1; background: var(--bg); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px; text-align: right; font-size: 11px; color: var(--muted); }
+.slotname b { display: block; color: var(--fg); font-weight: 500; font-size: 12px; text-transform: capitalize; }
+.slotcell { min-height: 140px; padding: 4px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+.slotcell:last-child { border-right: 0; }
+.slotcell.nextup { box-shadow: inset 0 0 0 1px rgba(16,185,129,.55); background: rgba(16,185,129,.04); }
+.slotcell .nexttag { font-size: 10.5px; color: var(--green); font-weight: 500; padding: 0 2px; }
+
+/* Queue */
+.queue { max-width: 760px; margin: 0 auto; padding: 16px 24px 48px; }
+.filters { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 8px; }
+.chip { padding: 4px 12px; border-radius: 999px; font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+.chip:hover { background: var(--muted-bg); color: var(--fg); }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.chip[aria-pressed="true"] .count { background: color-mix(in srgb, var(--bg) 20%, transparent); color: var(--bg); }
+.qday { margin-top: 20px; }
+.qday h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 8px; text-transform: uppercase; letter-spacing: .03em; }
+.qrow { width: 100%; display: flex; gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; text-align: left; transition: background .15s; }
+.qrow:hover { background: var(--soft); }
+.qrow .th { width: 48px; height: 60px; border-radius: 6px; flex-shrink: 0; }
+.qrow .main { min-width: 0; flex: 1; }
+.qrow .row { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+.qrow .t { font-weight: 500; font-size: 14px; margin-top: 2px; }
+.qrow .cap { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qrow .why { font-size: 12px; color: var(--red); margin-top: 2px; }
+
+/* Grid: the profile as it will look */
+.gridwrap { background: color-mix(in srgb, var(--muted-bg) 40%, transparent); }
+.profile { max-width: 468px; margin: 24px auto; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--bg); box-shadow: var(--shadow); }
+.phead { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.phead .avatar { width: 40px; height: 40px; }
+.phead .avatar::after { display: none; }
+.phead .ig { width: 20px; height: 20px; }
+.phead b { display: block; font-size: 14px; }
+.phead span { font-size: 12px; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); }
+.tile { position: relative; aspect-ratio: 3 / 4; background: var(--bg); overflow: hidden; }
+.tile .th { position: absolute; inset: 0; }
+.tile.draft .th { opacity: .4; filter: grayscale(1); }
+.tile .when { position: absolute; inset: 0 0 auto; display: flex; align-items: center; gap: 4px; padding: 6px 6px 16px; font-size: 11px; font-weight: 500; color: #fff; background: linear-gradient(rgba(0,0,0,.6), transparent); }
+.tile .when svg { width: 12px; height: 12px; stroke: #fff; fill: none; stroke-width: 2; }
+.tile .multi { position: absolute; top: 6px; right: 6px; width: 14px; height: 14px; fill: #fff; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
+.tile:hover::after { content: ""; position: absolute; inset: 0; background: rgba(0,0,0,.15); }
+
+/* Detail sheet */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 30; }
+.sheet { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); background: var(--bg); border-left: 1px solid var(--line); z-index: 31; transform: translateX(100%); transition: transform .25s cubic-bezier(.2,.8,.2,1); display: flex; flex-direction: column; }
+.open .scrim { opacity: 1; pointer-events: auto; }
+.open .sheet { transform: none; }
+.sheet header { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.sheet header b { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet header .icon-btn { margin-left: auto; }
+.sheet .content { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.media { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 8px; border-radius: 10px; scrollbar-width: none; }
+.media > * { flex: 0 0 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 10px; scroll-snap-align: start; background: var(--muted-bg); }
+.facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; margin: 0; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.caption { white-space: pre-line; font-size: 14px; padding: 12px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); overflow-wrap: anywhere; }
+.note { font-size: 13px; padding: 10px 12px; border-radius: 8px; }
+.note.bad { background: var(--red-bg); color: var(--red); }
+.note.ok { background: var(--green-bg); color: var(--green); }
+.note a { color: inherit; font-weight: 500; }
+.path { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); overflow-wrap: anywhere; }
+
+.empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 64px 16px; text-align: center; }
+.empty b { font-size: 14px; font-weight: 500; }
+.empty span { font-size: 13px; color: var(--muted); max-width: 340px; }
+code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--muted-bg); padding: 1px 4px; border-radius: 4px; }
+
+@media (max-width: 720px) {
+  .top { flex-wrap: wrap; padding: 0 16px; gap: 0; }
+  .brand { order: 1; }
+  .accounts { order: 2; }
+  .acct-name { display: none; }
+  .tabs { order: 3; width: 100%; border-top: 1px solid var(--line); margin: 0 -16px; padding: 0 4px; width: calc(100% + 32px); }
+  .bar { padding: 8px 16px; }
+  .next { display: none; }
+  .card.xs .tm { display: none; }
+  .month { grid-auto-rows: minmax(96px, 1fr); }
+  .cell { padding: 2px; }
+  .card.xs { padding: 2px 3px; }
+  .queue { padding: 12px 16px 48px; }
+}
 </style>
 </head>
 <body>
-<main>
-  <h1>Post schedule</h1>
-  <p class="sub" id="summary">Loading…</p>
-  <div id="app"></div>
-</main>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><svg class="ig" viewBox="0 0 24 24" aria-hidden="true"><use href="#ig"/></svg>Posts</div>
+    <nav class="tabs" id="tabs" aria-label="Views"></nav>
+    <div class="accounts" id="accounts"></div>
+  </header>
+  <div class="bar" id="bar"></div>
+  <main class="body" id="body"><div class="empty"><span>Loading…</span></div></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" aria-label="Post details"></aside>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="ig" viewBox="0 0 24 24"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></symbol>
+</svg>
+
 <script>
-const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const dayName = (d) => new Date(d + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
-const timeName = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const IG = `<svg class="ig" viewBox="0 0 24 24" aria-hidden="true"><use href="#ig"/></svg>`;
+const ICON = {
+  left: `<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>`,
+  right: `<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>`,
+  x: `<svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>`,
+  check: `<svg class="mark" viewBox="0 0 24 24" style="stroke:#059669"><path d="M20 6 9 17l-5-5"/></svg>`,
+  warn: `<svg class="mark" viewBox="0 0 24 24" style="stroke:#dc2626"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>`,
+  pencil: `<svg class="mark" viewBox="0 0 24 24" style="stroke:currentColor"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  stack: `<svg class="multi" viewBox="0 0 24 24"><path d="M4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2m5-5h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-1V9a4 4 0 0 0-4-4H7V4a2 2 0 0 1 2-2"/></svg>`,
+};
+const DAY = 86400000;
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const sameDay = (a, b) => a.toDateString() === b.toDateString();
+const weekStart = (d) => { const m = startOfDay(d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return m; };
+const fmtTime = (d) => new Date(d).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const short = (d) => fmtTime(d).replace(":00", "");
+const dayLabel = (d) => {
+  const t = startOfDay(new Date());
+  if (sameDay(d, t)) return "Today";
+  if (sameDay(d, addDays(t, 1))) return "Tomorrow";
+  if (sameDay(d, addDays(t, -1))) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+};
+const TYPE = { post: "Post", carousel: "Carousel", reel: "Reel", story: "Story" };
 
-function card(p) {
-  const file = p.media[0];
-  const thumb = file && !/\.(mp4|mov)$/i.test(file)
-    ? `<img class="thumb" src="/media/${p.folder}/${encodeURIComponent(p.id)}/${encodeURIComponent(file)}" alt="">`
-    : `<div class="thumb"></div>`;
-  const link = p.result?.url ? ` · <a href="${esc(p.result.url)}" target="_blank" rel="noopener">view</a>` : "";
-  const why = p.result?.reason ? `<p class="problem">${esc(p.result.reason)}</p>` : "";
-  const problems = p.problems.length ? `<p class="problem">Won't post: ${esc(p.problems.join("; "))}</p>` : "";
-  return `<div class="post">${thumb}<div>
-    <div class="meta"><span class="pill ${esc(p.status)}">${esc(p.status)}</span>
-      <span>${esc(p.type)} · ${p.media.length} file${p.media.length === 1 ? "" : "s"}</span>
-      <span>${esc(p.handle ?? p.account)}</span><span>${esc(p.id)}</span>${link}</div>
-    <p class="caption">${esc(p.caption) || "<em>No caption</em>"}</p>${problems}${why}</div></div>`;
+// What state a post is in, from the folders' point of view.
+function kind(p) {
+  if (p.folder === "posted") return "published";
+  if (p.folder === "failed") return "failed";
+  if (p.problems.length) return "problem";
+  if (p.status === "draft") return "draft";
+  return new Date(p.dueAt) <= new Date() ? "due" : "scheduled";
+}
+const LABEL = { scheduled: "Scheduled", due: "Due next pickup", draft: "Draft", problem: "Needs fixing", published: "Published", failed: "Failed" };
+const pill = (p) => `<span class="pill s-${kind(p)}">${LABEL[kind(p)]}</span>`;
+const mark = (p) => ({ published: ICON.check, failed: ICON.warn, problem: ICON.warn, draft: ICON.pencil })[kind(p)] ?? "";
+const when = (p) => (p.dueAt ? new Date(p.dueAt) : null);
+const mediaUrl = (p, f) => `/media/${p.folder}/${encodeURIComponent(p.id)}/${encodeURIComponent(f)}`;
+const isVideo = (f) => /\.(mp4|mov)$/i.test(f);
+function thumb(p, cls = "") {
+  const f = p.media[0];
+  const inner = !f ? "" : isVideo(f) ? `<video src="${mediaUrl(p, f)}#t=1" muted playsinline preload="metadata"></video>` : `<img src="${mediaUrl(p, f)}" alt="" loading="lazy">`;
+  return `<div class="th ${cls}">${inner}</div>`;
 }
 
-function upcoming(posts, pickups) {
-  if (!posts.length) return `<p class="empty">Nothing in the queue.</p>`;
-  const byDay = Map.groupBy(posts, (p) => p.date ?? "undated");
-  return [...byDay].map(([day, list]) => {
-    const bySlot = Map.groupBy(list, (p) => p.slot);
-    const slots = [...bySlot].map(([slot, ps]) =>
-      `<div class="slot">${esc(slot)}${pickups[slot] ? " · " + timeName(ps[0].dueAt) : ""}</div>${ps.map(card).join("")}`).join("");
-    return `<section class="day"><h3>${day === "undated" ? "No date" : dayName(day)}</h3>${slots}</section>`;
-  }).join("");
-}
+// --- State ---------------------------------------------------------------------
+let data = { pickups: {}, accounts: {}, posts: [] };
+const saved = (() => { try { return JSON.parse(localStorage.getItem("muse-social-view") || "{}"); } catch { return {}; } })();
+const [hashTab, hashView] = location.hash.slice(1).split("/");
+const state = {
+  tab: ["calendar", "queue", "grid"].includes(hashTab) ? hashTab : saved.tab || "calendar",
+  view: ["day", "week", "month"].includes(hashView) ? hashView : saved.view || "month",
+  cursor: new Date(), filter: "coming", open: null,
+};
+const remember = () => {
+  history.replaceState(null, "", `#${state.tab}${state.tab === "calendar" ? "/" + state.view : ""}`);
+  try { localStorage.setItem("muse-social-view", JSON.stringify({ tab: state.tab, view: state.view })); } catch {}
+};
+const slots = () => Object.entries(data.pickups).sort((a, b) => a[1].localeCompare(b[1]));
+const byId = (id) => data.posts.find((p) => p.folder + "/" + p.id === id);
+const key = (p) => p.folder + "/" + p.id;
 
-async function load() {
-  const { pickups, posts } = await (await fetch("/api/posts")).json();
-  const queued = posts.filter((p) => p.folder === "queue");
-  const ready = queued.filter((p) => p.status === "approved" && !p.problems.length);
-  const next = Object.values(pickups).map((t) => {
-    const [h, m] = t.split(":").map(Number), d = new Date(); d.setHours(h, m, 0, 0);
-    if (d <= new Date()) d.setDate(d.getDate() + 1);
+function nextPickup() {
+  const now = new Date();
+  return Object.values(data.pickups).map((t) => {
+    const [h, m] = t.split(":").map(Number);
+    const d = new Date(); d.setHours(h, m, 0, 0);
+    if (d <= now) d.setDate(d.getDate() + 1);
     return d;
   }).sort((a, b) => a - b)[0];
-  document.getElementById("summary").textContent =
-    `${ready.length} ready, ${queued.length - ready.length} waiting. Next pickup ${next.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.`;
-  const done = posts.filter((p) => p.folder !== "queue").sort((a, b) => (b.result?.at ?? "").localeCompare(a.result?.at ?? ""));
-  document.getElementById("app").innerHTML =
-    `<h2>Upcoming</h2>${upcoming(queued, pickups)}` +
-    `<h2>Done</h2>${done.length ? done.map(card).join("") : `<p class="empty">Nothing posted yet.</p>`}`;
+}
+
+// --- Cards ---------------------------------------------------------------------
+function card(p, size) {
+  const k = kind(p), w = when(p);
+  const cls = `card ${size} ${k === "draft" ? "quiet" : ""} ${k === "failed" || k === "problem" ? "bad" : ""}`;
+  const says = esc(`${p.title}, ${w ? fmtTime(w) : "no time"}: ${LABEL[k]}`);
+  if (size === "xs") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">${IG}${mark(p)}<span class="tm num">${w ? short(w) : ""}</span><span class="t">${esc(p.title)}</span></button>`;
+  if (size === "lg") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">${thumb(p)}<div style="min-width:0;flex:1">
+      <div class="row">${IG}<span class="tm num">${w ? fmtTime(w) : ""}</span><span style="color:var(--muted)">${TYPE[p.type] ?? p.type}${p.media.length > 1 ? ` · ${p.media.length}` : ""}</span><span class="push">${pill(p)}</span></div>
+      <div class="t">${esc(p.title)}</div><div class="cap">${esc(p.caption) || "No caption"}</div></div></button>`;
+  return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">
+    <div class="row">${IG}<span class="tm num">${w ? short(w) : ""}</span><span class="push" style="color:var(--muted)">${TYPE[p.type] ?? p.type}</span></div>
+    <div class="t">${esc(p.title)}</div><div class="pills">${pill(p)}</div></button>`;
+}
+
+// --- Calendar ------------------------------------------------------------------
+function postsOn(day) {
+  return data.posts.filter((p) => when(p) && sameDay(when(p), day)).sort((a, b) => a.dueAt.localeCompare(b.dueAt));
+}
+
+function month() {
+  const c = state.cursor, first = new Date(c.getFullYear(), c.getMonth(), 1), start = weekStart(first);
+  const days = Array.from({ length: 42 }, (_, i) => addDays(start, i));
+  const today = new Date();
+  const head = days.slice(0, 7).map((d) => `<div>${d.toLocaleDateString([], { weekday: "short" })}</div>`).join("");
+  const cells = days.map((d) => {
+    const ps = postsOn(d);
+    const more = ps.length > 3 ? `<button class="more" data-day="${d.toISOString()}">+${ps.length - 3} more</button>` : "";
+    return `<div class="cell ${d.getMonth() !== c.getMonth() ? "out" : ""} ${sameDay(d, today) ? "today" : ""}">
+      <div><span class="daynum num">${d.getDate()}</span></div>${ps.slice(0, 3).map((p) => card(p, "xs")).join("")}${more}</div>`;
+  }).join("");
+  return `<div class="scroll"><div class="dow">${head}</div><div class="month">${cells}</div></div>`;
+}
+
+function slotGrid(days) {
+  const today = new Date(), next = nextPickup(), lg = days.length === 1;
+  const cols = `76px repeat(${days.length}, minmax(${lg ? 0 : 120}px, 1fr))`;
+  const heads = days.map((d) => `<div class="dayhead"><span class="wd">${d.toLocaleDateString([], { weekday: "short" })}</span><span class="dn num ${sameDay(d, today) ? "today" : ""}">${d.getDate()}</span></div>`).join("");
+  const rows = slots().map(([name, time]) => {
+    const [h, m] = time.split(":").map(Number);
+    const label = new Date(2000, 0, 1, h, m).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const cells = days.map((d) => {
+      const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
+      const ps = data.posts.filter((p) => p.slot === name && when(p) && sameDay(when(p), d));
+      const isNext = next && at.getTime() === next.getTime();
+      return `<div class="slotcell ${isNext ? "nextup" : ""}">${isNext ? `<span class="nexttag">Next pickup</span>` : ""}${ps.map((p) => card(p, lg ? "lg" : "sm")).join("")}</div>`;
+    }).join("");
+    return `<div class="slotname"><b>${esc(name)}</b><span class="num">${label}</span></div>${cells}`;
+  }).join("");
+  return `<div class="scroll"><div class="slots" style="grid-template-columns:${cols}"><div class="corner"></div>${heads}${rows}</div></div>`;
+}
+
+function viewLabel() {
+  const c = state.cursor;
+  if (state.view === "month") return c.toLocaleDateString([], { month: "long", year: "numeric" });
+  if (state.view === "day") return c.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  const s = weekStart(c), e = addDays(s, 6);
+  return `${s.toLocaleDateString([], { month: "short", day: "numeric" })} – ${e.toLocaleDateString([], s.getMonth() === e.getMonth() ? { day: "numeric" } : { month: "short", day: "numeric" })}, ${e.getFullYear()}`;
+}
+function step(dir) {
+  const c = state.cursor;
+  state.cursor = state.view === "month" ? new Date(c.getFullYear(), c.getMonth() + dir, 1) : addDays(c, state.view === "week" ? 7 * dir : dir);
+  render();
+}
+
+// --- Queue ---------------------------------------------------------------------
+const FILTERS = {
+  coming: { label: "Coming up", test: (p) => ["scheduled", "due"].includes(kind(p)) },
+  drafts: { label: "Drafts", test: (p) => kind(p) === "draft" },
+  attention: { label: "Needs attention", test: (p) => ["problem", "failed"].includes(kind(p)) },
+  published: { label: "Published", test: (p) => kind(p) === "published" },
+  all: { label: "All", test: () => true },
+};
+function queue() {
+  const f = FILTERS[state.filter];
+  const list = data.posts.filter(f.test).sort((a, b) => state.filter === "published" ? (b.dueAt ?? "").localeCompare(a.dueAt ?? "") : (a.dueAt ?? "").localeCompare(b.dueAt ?? ""));
+  const chips = Object.entries(FILTERS).map(([id, x]) => {
+    const n = data.posts.filter(x.test).length;
+    return `<button class="chip" data-filter="${id}" aria-pressed="${state.filter === id}">${x.label}${n ? `<span class="count num">${n}</span>` : ""}</button>`;
+  }).join("");
+  const groups = new Map();
+  for (const p of list) { const k = when(p) ? startOfDay(when(p)).toISOString() : "none"; groups.set(k, [...(groups.get(k) ?? []), p]); }
+  const body = list.length ? [...groups].map(([d, ps]) => `<section class="qday"><h3>${d === "none" ? "No date" : dayLabel(new Date(d))}</h3>${ps.map(qrow).join("")}</section>`).join("")
+    : `<div class="empty"><b>Nothing here</b><span>${state.filter === "coming" ? "Add a post folder to <code>queue/</code> and set <code>status: approved</code>." : "No posts match this filter."}</span></div>`;
+  return `<div class="scroll"><div class="queue"><div class="filters">${chips}</div>${body}</div></div>`;
+}
+function qrow(p) {
+  const w = when(p);
+  const why = p.problems.length ? `<div class="why">${esc(p.problems.join("; "))}</div>` : p.result?.reason ? `<div class="why">${esc(p.result.reason)}</div>` : "";
+  return `<button class="qrow" data-open="${esc(key(p))}">${thumb(p)}<div class="main">
+    <div class="row">${IG}<span class="num">${w ? fmtTime(w) : ""}</span><span>· ${esc(p.slot ?? "")}</span><span>· ${TYPE[p.type] ?? esc(p.type)}${p.media.length > 1 ? ` · ${p.media.length} files` : ""}</span>${pill(p)}</div>
+    <div class="t">${esc(p.title)}</div><div class="cap">${esc(p.caption) || "No caption"}</div>${why}</div></button>`;
+}
+
+// --- Grid ----------------------------------------------------------------------
+function grid() {
+  const feed = data.posts.filter((p) => p.type !== "story" && ["published", "scheduled", "due", "draft"].includes(kind(p)))
+    .sort((a, b) => (b.dueAt ?? "").localeCompare(a.dueAt ?? ""));
+  const acct = Object.values(data.accounts)[0];
+  const pub = feed.filter((p) => kind(p) === "published").length;
+  const drafts = feed.filter((p) => kind(p) === "draft").length;
+  if (!feed.length) return `<div class="empty"><b>Nothing on Instagram yet</b><span>Scheduled and published posts appear here as your profile will show them.</span></div>`;
+  const tiles = feed.map((p) => {
+    const k = kind(p), w = when(p);
+    const tag = k === "published" ? "" : `<span class="when">${ICON.clock}${w ? w.toLocaleDateString([], { month: "short", day: "numeric" }) : ""}${k === "draft" ? " · draft" : ""}</span>`;
+    return `<button class="tile ${k}" data-open="${esc(key(p))}" title="${esc(p.title)}">${thumb(p)}${tag}${p.media.length > 1 ? ICON.stack : ""}</button>`;
+  }).join("");
+  return `<div class="scroll gridwrap"><div class="profile"><div class="phead"><span class="avatar">${IG}</span><div><b>${esc(acct?.handle ?? "Instagram")}</b>
+    <span class="num">${pub} published · ${feed.length - pub - drafts} coming${drafts ? ` · ${drafts} draft` : ""}</span></div></div><div class="tiles">${tiles}</div></div></div>`;
+}
+
+// --- Detail sheet --------------------------------------------------------------
+function sheet() {
+  const p = state.open && byId(state.open);
+  document.body.classList.toggle("open", !!p);
+  if (!p) return;
+  const w = when(p), k = kind(p);
+  const media = p.media.map((f) => isVideo(f) ? `<video src="${mediaUrl(p, f)}" controls playsinline preload="metadata"></video>` : `<img src="${mediaUrl(p, f)}" alt="">`).join("");
+  const note = p.problems.length ? `<div class="note bad">Won't post until fixed: ${esc(p.problems.join("; "))}</div>`
+    : k === "failed" ? `<div class="note bad">${esc(p.result?.reason ?? "Failed")}. Move the folder back to <code>queue/</code> to try again.</div>`
+    : k === "published" ? `<div class="note ok">Published ${p.result?.at ? dayLabel(new Date(p.result.at)) + " at " + fmtTime(p.result.at) : ""}${p.result?.url ? ` · <a href="${esc(p.result.url)}" target="_blank" rel="noopener">Open on Instagram</a>` : ""}</div>`
+    : k === "draft" ? `<div class="note" style="background:var(--muted-bg);color:var(--muted)">Draft. Set <code>status: approved</code> in post.md to schedule it.</div>`
+    : k === "due" ? `<div class="note" style="background:var(--amber-bg);color:var(--amber)">Goes out at the next pickup, ${dayLabel(nextPickup())} at ${fmtTime(nextPickup())}.</div>` : "";
+  $("sheet").innerHTML = `<header>${IG}<b>${esc(p.title)}</b>${pill(p)}<button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></header>
+    <div class="content">${media ? `<div class="media">${media}</div>` : ""}${note}
+    <dl class="facts"><dt>When</dt><dd class="num">${w ? `${dayLabel(w)}, ${fmtTime(w)} (${esc(p.slot)})` : "No date"}</dd>
+      <dt>Account</dt><dd>${esc(p.handle ?? p.account)}</dd><dt>Type</dt><dd>${TYPE[p.type] ?? esc(p.type)}${p.media.length > 1 ? `, ${p.media.length} files` : ""}</dd></dl>
+    ${p.type === "story" ? "" : `<div class="caption">${esc(p.caption) || "<span style='color:var(--muted)'>No caption</span>"}</div>`}
+    <div class="path">${esc(p.folder)}/${esc(p.id)}/</div></div>`;
+}
+
+// --- Shell ---------------------------------------------------------------------
+function render() {
+  const coming = data.posts.filter(FILTERS.coming.test).length;
+  const attention = data.posts.filter(FILTERS.attention.test).length;
+  $("tabs").innerHTML = [["calendar", "Calendar"], ["queue", "Queue"], ["grid", "Grid"]].map(([id, l]) =>
+    `<button class="tab" data-tab="${id}" aria-current="${state.tab === id}">${l}${id === "queue" && coming ? `<span class="count num">${coming}</span>` : ""}${id === "queue" && attention ? `<span class="dot" title="${attention} need attention"></span>` : ""}</button>`).join("");
+  $("accounts").innerHTML = Object.values(data.accounts).map((a) => `<span class="avatar" title="${esc(a.handle)}">${IG}</span><span class="acct-name">${esc(a.handle)}</span>`).join("");
+  const next = nextPickup();
+  const nextTxt = next ? `<span class="next"><span class="pulse"></span>Next pickup ${dayLabel(next)}, ${fmtTime(next)}</span>` : "";
+  if (state.tab === "calendar") {
+    $("bar").style.display = "";
+    $("bar").innerHTML = `<button class="btn" data-today>Today</button>
+      <button class="icon-btn" data-step="-1" aria-label="Previous">${ICON.left}</button><button class="icon-btn" data-step="1" aria-label="Next">${ICON.right}</button>
+      <h2 class="label" style="margin:0 0 0 4px">${viewLabel()}</h2>
+      <div class="seg">${["day", "week", "month"].map((v) => `<button data-view="${v}" aria-pressed="${state.view === v}">${v}</button>`).join("")}</div>${nextTxt}`;
+    const days = state.view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(weekStart(state.cursor), i)) : [startOfDay(state.cursor)];
+    $("body").innerHTML = state.view === "month" ? month() : slotGrid(days);
+  } else {
+    $("bar").style.display = state.tab === "queue" ? "none" : "";
+    $("bar").innerHTML = `<span style="font-size:13px;color:var(--muted)">Newest first · upcoming posts show their date</span><span style="margin-left:auto"></span>${nextTxt}`;
+    $("body").innerHTML = state.tab === "queue" ? queue() : grid();
+  }
+  sheet();
+  remember();
+}
+
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab],[data-view],[data-step],[data-today],[data-open],[data-close],[data-filter],[data-day],#scrim");
+  if (!t) return;
+  if (t.dataset.tab) state.tab = t.dataset.tab;
+  else if (t.dataset.view) state.view = t.dataset.view;
+  else if (t.dataset.step) return step(Number(t.dataset.step));
+  else if ("today" in t.dataset) state.cursor = new Date();
+  else if (t.dataset.open) state.open = t.dataset.open;
+  else if ("close" in t.dataset || t.id === "scrim") state.open = null;
+  else if (t.dataset.filter) state.filter = t.dataset.filter;
+  else if (t.dataset.day) { state.view = "day"; state.cursor = new Date(t.dataset.day); }
+  render();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.open) { state.open = null; render(); } });
+
+async function load() {
+  try {
+    const text = await (await fetch("/api/posts")).text();
+    if (text === load.last) return; // redraw only on a change, so scroll and open panels stay put
+    load.last = text;
+    data = JSON.parse(text);
+    render();
+  } catch {
+    if (!data.posts.length) $("body").innerHTML = `<div class="empty"><b>Couldn't load posts</b><span>Is <code>muse-social serve</code> still running?</span></div>`;
+  }
 }
 load();
 setInterval(load, 30000);
