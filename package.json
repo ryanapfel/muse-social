@@ -1,0 +1,13 @@
+{
+  "name": "muse-social",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Drop posts in a folder; Muse publishes them to Instagram at set pickup times.",
+  "bin": { "muse-social": "bin/muse-social.mjs" },
+  "scripts": {
+    "test": "node --test",
+    "serve": "node bin/muse-social.mjs serve"
+  },
+  "engines": { "node": ">=22" }
+}

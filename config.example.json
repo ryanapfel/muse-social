@@ -1,0 +1,10 @@
+{
+  "pickups": {
+    "morning": "09:00",
+    "evening": "18:00"
+  },
+  "accounts": {
+    "main": { "platform": "instagram", "handle": "@your_handle" }
+  },
+  "port": 4321
+}

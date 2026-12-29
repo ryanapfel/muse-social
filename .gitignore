@@ -1,0 +1,6 @@
+config.json
+queue/
+posted/
+failed/
+logs/
+.DS_Store

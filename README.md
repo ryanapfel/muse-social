@@ -1,0 +1,87 @@
+# muse-social
+
+Drop a post into a folder. Twice a day, Muse picks up whatever is due and publishes it to Instagram through its Instagram connector. A small local web page shows what's coming up.
+
+No database and no dependencies: the folders are the schedule.
+
+```
+queue/     posts waiting to go out (you add these)
+posted/    published posts, each with result.json holding the post link
+failed/    posts Muse couldn't publish, with the reason. Move one back to queue/ to retry.
+```
+
+## A post
+
+One folder per post in `queue/`. Name it however you like; date first keeps it sorted.
+
+```
+queue/2027-01-05-morning-beach/
+  post.md
+  01.jpg
+  02.jpg        ← more files make a carousel, in filename order
+```
+
+`post.md`:
+
+```markdown
+---
+date: 2027-01-05
+slot: morning     # a pickup name from config.json
+account: main     # an account name from config.json
+type: carousel    # post | carousel | reel | story
+status: approved  # draft posts are never published
+---
+The caption, exactly as it should appear. #hashtags
+```
+
+A post goes out at the first pickup at or after its date and slot. If the computer was asleep at pickup time, it goes out at the next one. The web page flags any post that can't go out, such as one with a missing image or an unknown slot.
+
+## Setup
+
+You need Node 22+ and [Muse Code](https://dev.meta.ai/docs/muse-code). In the Muse app, connect Instagram under Settings → Connectors.
+
+```sh
+git clone <this repo> && cd muse-social
+cp config.example.json config.json   # set your pickup times and Instagram handle
+muse login
+muse                                 # once, interactively: trust this folder and allow the Instagram connector
+node bin/muse-social.mjs schedule install
+node bin/muse-social.mjs serve       # http://localhost:4321
+```
+
+`config.json`:
+
+| Key | Meaning |
+|---|---|
+| `pickups` | Slot names and the local times Muse runs, e.g. `"morning": "09:00"` |
+| `accounts` | Names you use in `post.md`, each with its Instagram `handle`. Muse refuses to post if the connected account is a different one. |
+| `port` | Port for the web page |
+| `muse.command`, `muse.args` | Override how a pickup starts Muse. Default: `muse exec --prompt-file prompts/pickup.md --disable-approval` |
+
+## How a pickup works
+
+1. launchd runs `node bin/muse-social.mjs run` at each pickup time.
+2. If nothing is due, it stops there without starting Muse, so an empty pickup costs nothing.
+3. Otherwise it starts Muse with `prompts/pickup.md`. Muse follows the skill in `.agents/skills/instagram-poster/`: it lists due posts, publishes each one, and records the result with `muse-social done` or `fail`.
+
+Logs are in `logs/pickup.log`.
+
+## Commands
+
+```
+node bin/muse-social.mjs list                 every post and its state
+node bin/muse-social.mjs due                  what the next pickup would publish
+node bin/muse-social.mjs run                  run a pickup now
+node bin/muse-social.mjs serve                the web page
+node bin/muse-social.mjs schedule install     schedule the pickups (also uninstall, print)
+npm test
+```
+
+## Not yet verified
+
+This hasn't been tested against a real Muse and Instagram account yet. Before trusting it:
+
+- **Connector access from Muse Code.** The Instagram connector is documented in the Muse app. Confirm that `muse exec` can use it: in `muse`, run `/mcp` and look for Instagram tools.
+- **Approvals.** Muse asks before publishing by default. Unattended pickups need Instagram publishing allowed without a prompt; `status: approved` in `post.md` is the approval. If Muse still asks, the post lands in `failed/` with a reason.
+- **Local media.** Check that the connector accepts files from disk. Some publishing APIs need a public image URL.
+- **Video.** The web page shows a blank tile for reels and other videos instead of a preview.
