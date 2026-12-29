@@ -41,7 +41,7 @@ A post goes out at the first pickup at or after its date and slot. If the comput
 You need Node 22+ and [Muse Code](https://dev.meta.ai/docs/muse-code). In the Muse app, connect Instagram under Settings → Connectors.
 
 ```sh
-git clone <this repo> && cd muse-social
+git clone https://github.com/ryanapfel/muse-social && cd muse-social
 cp config.example.json config.json   # set your pickup times and Instagram handle
 muse login
 muse                                 # once, interactively: trust this folder and allow the Instagram connector
