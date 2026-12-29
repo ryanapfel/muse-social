@@ -30,6 +30,7 @@ slot: morning     # a pickup name from config.json
 account: main     # an account name from config.json
 type: carousel    # post | carousel | reel | story
 status: approved  # draft posts are never published
+title: Beach day  # optional; the page shows the folder name otherwise
 ---
 The caption, exactly as it should appear. #hashtags
 ```
@@ -46,7 +47,7 @@ cp config.example.json config.json   # set your pickup times and Instagram handl
 muse login
 muse                                 # once, interactively: trust this folder and allow the Instagram connector
 node bin/muse-social.mjs schedule install
-node bin/muse-social.mjs serve       # http://localhost:4321
+node bin/muse-social.mjs serve       # http://localhost:4321 — calendar, queue and profile grid
 ```
 
 `config.json`:
