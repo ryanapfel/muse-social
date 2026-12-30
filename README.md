@@ -39,7 +39,7 @@ A post goes out at the first pickup at or after its date and slot. If the comput
 
 ## The web page
 
-`node bin/muse-social.mjs serve` opens a calendar (day, week, month), a queue and a profile grid at http://localhost:4321.
+Setup keeps the page running at http://localhost:4321: a calendar (day, week, month), a queue and a profile grid at http://localhost:4321.
 
 - **Reschedule:** drag a post to another day (it keeps its pickup), or to another pickup in week and day views. On a phone, open the post and use **Move to**. Only posts still in `queue/` can move, and never to a pickup that has passed. Moving edits `date` and `slot` in `post.md`; the folder keeps its name.
 - **Create:** **New post**, or the **+** in a calendar cell to start on that day and pickup. Add photos or videos, a caption and a type, then **Schedule** (`status: approved`) or **Save draft**.
@@ -48,16 +48,22 @@ The page listens on localhost only. Anyone who can reach it can add and move pos
 
 ## Setup
 
-You need Node 22+ and [Muse Code](https://dev.meta.ai/docs/muse-code). In the Muse app, connect Instagram under Settings → Connectors.
+On a Mac, paste this into Terminal:
 
 ```sh
-git clone https://github.com/ryanapfel/muse-social && cd muse-social
-cp config.example.json config.json   # set your pickup times and Instagram handle
-muse login
-muse                                 # once, interactively: trust this folder and allow the Instagram connector
-node bin/muse-social.mjs schedule install
-node bin/muse-social.mjs serve       # http://localhost:4321 — calendar, queue and profile grid
+curl -fsSL https://raw.githubusercontent.com/ryanapfel/muse-social/main/install.sh | bash
 ```
+
+It downloads muse-social to `~/muse-social`, offers to install Node and [Muse Code](https://dev.meta.ai/docs/muse-code) if they're missing, and asks two questions: the Instagram account to post to, and the pickup times (default 09:00 and 18:00). Then it:
+
+- schedules the pickups
+- starts the web page and keeps it running, including after a restart
+- offers to open Muse once, so you can sign in, trust the folder and check Instagram shows up in `/mcp`
+- checks everything and opens http://localhost:4321
+
+You still connect Instagram in Muse yourself. Run the same line again to update; your posts and settings stay.
+
+Already have the folder? `node bin/muse-social.mjs setup` does the same. `doctor` rechecks the setup, and `uninstall` stops the pickups and the page.
 
 `config.json`:
 
@@ -70,7 +76,7 @@ node bin/muse-social.mjs serve       # http://localhost:4321 — calendar, queue
 
 ## How a pickup works
 
-1. launchd runs `node bin/muse-social.mjs run` at each pickup time.
+1. launchd runs `node bin/muse-social.mjs run` at each pickup time (setup installs this).
 2. If nothing is due, it stops there without starting Muse, so an empty pickup costs nothing.
 3. Otherwise it starts Muse with `prompts/pickup.md`. Muse follows the skill in `.agents/skills/instagram-poster/`: it lists due posts, publishes each one, and records the result with `muse-social done` or `fail`.
 
@@ -79,11 +85,13 @@ Logs are in `logs/pickup.log`.
 ## Commands
 
 ```
+node bin/muse-social.mjs setup                set up or change handle and pickup times
+node bin/muse-social.mjs doctor               check the setup
+node bin/muse-social.mjs uninstall            stop the pickups and the page
 node bin/muse-social.mjs list                 every post and its state
 node bin/muse-social.mjs due                  what the next pickup would publish
 node bin/muse-social.mjs run                  run a pickup now
-node bin/muse-social.mjs serve                the web page
-node bin/muse-social.mjs schedule install     schedule the pickups (also uninstall, print)
+node bin/muse-social.mjs serve                the web page (setup keeps it running)
 npm test
 ```
 
