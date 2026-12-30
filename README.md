@@ -8,6 +8,7 @@ No database and no dependencies: the folders are the schedule.
 queue/     posts waiting to go out (you add these)
 posted/    published posts, each with result.json holding the post link
 failed/    posts Muse couldn't publish, with the reason. Move one back to queue/ to retry.
+removed/   posts taken off the calendar from the web page. Move one back to queue/ to restore it.
 ```
 
 ## A post
@@ -42,6 +43,7 @@ A post goes out at the first pickup at or after its date and slot. If the comput
 Setup keeps the page running at http://localhost:4321: a calendar (day, week, month), a queue and a profile grid.
 
 - **Reschedule:** drag a post to another day (it keeps its pickup), or to another pickup in week and day views. On a phone, open the post and use **Move to**. Only posts still in `queue/` can move, and never to a pickup that has passed. Moving edits `date` and `slot` in `post.md`; the folder keeps its name.
+- **Review:** open a post to edit its caption, **Approve** it (drafts are never posted), send it **Back to draft**, or **Remove** it. Removing moves the folder to `removed/`; nothing is deleted. Approving a draft opens the next one, so a batch of drafts can be worked through in one go.
 - **Create:** **New post**, or the **+** in a calendar cell to start on that day and pickup. Add photos or videos, a caption and a type, then **Schedule** (`status: approved`) or **Save draft**.
 
 The page listens on localhost only. Anyone who can reach it can add and move posts, so share it only on a private network (for example with `tailscale serve`).

@@ -473,14 +473,15 @@ function sheet() {
   }
   const p = state.open && byId(state.open);
   document.body.classList.toggle("open", !!p);
-  $("sheet").dataset.mode = "";
+  if (p && $("sheet").dataset.mode === key(p) && $("sheet").querySelector("[data-dirty]")) return; // don't wipe an unsaved caption
+  $("sheet").dataset.mode = p ? key(p) : "";
   if (!p) return;
   const w = when(p), k = kind(p);
   const media = p.media.map((f) => isVideo(f) ? `<video src="${mediaUrl(p, f)}" controls playsinline preload="metadata"></video>` : `<img src="${mediaUrl(p, f)}" alt="">`).join("");
   const note = p.problems.length ? `<div class="note bad">Won't post until fixed: ${esc(p.problems.join("; "))}</div>`
     : k === "failed" ? `<div class="note bad">${esc(p.result?.reason ?? "Failed")}. Move the folder back to <code>queue/</code> to try again.</div>`
     : k === "published" ? `<div class="note ok">Published ${p.result?.at ? dayLabel(new Date(p.result.at)) + " at " + fmtTime(p.result.at) : ""}${p.result?.url ? ` · <a href="${esc(p.result.url)}" target="_blank" rel="noopener">Open on Instagram</a>` : ""}</div>`
-    : k === "draft" ? `<div class="note" style="background:var(--muted-bg);color:var(--muted)">Draft. Set <code>status: approved</code> in post.md to schedule it.</div>`
+    : k === "draft" ? `<div class="note" style="background:var(--muted-bg);color:var(--muted)">Draft: it won't be posted until you approve it.</div>`
     : k === "due" ? `<div class="note" style="background:var(--amber-bg);color:var(--amber)">Goes out at the next pickup, ${dayLabel(nextPickup())} at ${fmtTime(nextPickup())}.</div>` : "";
   $("sheet").innerHTML = `<header>${IG}<b>${esc(p.title)}</b>${pill(p)}<button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></header>
     <div class="content">${media ? `<div class="media">${media}</div>` : ""}${note}
@@ -488,8 +489,40 @@ function sheet() {
       <dt>Account</dt><dd>${esc(p.handle ?? p.account)}</dd><dt>Type</dt><dd>${TYPE[p.type] ?? esc(p.type)}${p.media.length > 1 ? `, ${p.media.length} files` : ""}</dd>
       ${canMove(p) ? `<dt>Move to</dt><dd><form class="move" data-move="${esc(key(p))}"><input class="input num" type="date" name="date" value="${esc(p.date ?? "")}" required>
         <select class="input" name="slot">${slots().map(([n, t]) => `<option value="${esc(n)}" ${n === p.slot ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn">Move</button></form></dd>` : ""}</dl>
-    ${p.type === "story" ? "" : `<div class="caption">${esc(p.caption) || "<span style='color:var(--muted)'>No caption</span>"}</div>`}
-    <div class="path">${esc(p.folder)}/${esc(p.id)}/</div></div>`;
+    ${p.type === "story" ? "" : canMove(p) ? `<form class="field" data-caption="${esc(key(p))}">Caption<textarea class="input" name="caption" rows="8">${esc(p.caption)}</textarea>
+      <span><button class="btn" hidden>Save caption</button></span></form>`
+      : `<div class="caption">${esc(p.caption) || "<span style='color:var(--muted)'>No caption</span>"}</div>`}
+    <div class="path">${esc(p.folder)}/${esc(p.id)}/</div></div>${canMove(p) ? actions(p, k) : ""}`;
+}
+
+// Approve, unapprove or remove. Approving a draft moves on to the next draft, for working through a batch.
+function actions(p, k) {
+  const approve = k === "draft" || (k === "problem" && p.status === "draft");
+  const next = approve && nextDraft(p);
+  return `<footer><button class="btn" data-act="remove" style="margin-right:auto">Remove</button>
+    ${approve ? `<button class="btn primary" data-act="approve">${next ? "Approve, next draft" : "Approve"}</button>` : `<button class="btn" data-act="draft">Back to draft</button>`}</footer>`;
+}
+const nextDraft = (p) => data.posts.filter((x) => x !== p && kind(x) === "draft" && (x.dueAt ?? "") >= (p.dueAt ?? "")).sort((a, b) => a.dueAt.localeCompare(b.dueAt))[0];
+
+async function act(what) {
+  const p = byId(state.open);
+  if (!p) return;
+  const caption = $("sheet").querySelector("[data-dirty] textarea")?.value;
+  try {
+    if (what === "remove") {
+      if (!confirm(`Remove "${p.title}" from the calendar? The files move to removed/ and nothing is deleted.`)) return;
+      await api(`/api/posts/${encodeURIComponent(p.id)}/remove`, {});
+      state.open = null;
+      toast("Removed from the calendar");
+    } else {
+      const next = what === "approve" && nextDraft(p);
+      await api(`/api/posts/${encodeURIComponent(p.id)}/update`, { status: what === "approve" ? "approved" : "draft", ...(caption !== undefined && { caption }) });
+      if (next) state.open = key(next);
+      toast(what === "approve" ? `Approved for ${dayLabel(when(p))}${next ? ". Here's the next draft." : ""}` : "Back to draft; it won't be posted");
+    }
+    $("sheet").dataset.mode = "";
+    await load(true);
+  } catch (e) { toast(`Couldn't save: ${e.message}`); }
 }
 
 // --- Writing: move and create --------------------------------------------------
@@ -624,8 +657,9 @@ function render() {
 }
 
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-tab],[data-view],[data-step],[data-today],[data-open],[data-close],[data-filter],[data-day],[data-new],#scrim");
+  const t = e.target.closest("[data-tab],[data-view],[data-step],[data-today],[data-open],[data-close],[data-filter],[data-day],[data-new],[data-act],#scrim");
   if (!t) return;
+  if (t.dataset.act) return act(t.dataset.act);
   if ("new" in t.dataset) {
     const [date, slot] = t.dataset.new.split("|");
     state.prefill = { date, slot };
@@ -638,7 +672,7 @@ document.addEventListener("click", (e) => {
   else if (t.dataset.step) return step(Number(t.dataset.step));
   else if ("today" in t.dataset) state.cursor = new Date();
   else if (t.dataset.open) state.open = t.dataset.open;
-  else if ("close" in t.dataset || t.id === "scrim") state.open = null;
+  else if ("close" in t.dataset || t.id === "scrim") { state.open = null; $("sheet").dataset.mode = ""; }
   else if (t.dataset.filter) state.filter = t.dataset.filter;
   else if (t.dataset.day) { state.view = "day"; state.cursor = new Date(t.dataset.day); }
   render();
@@ -652,6 +686,17 @@ document.addEventListener("submit", (e) => {
     const f = new FormData(e.target);
     move(e.target.dataset.move, String(f.get("date")), String(f.get("slot")));
   }
+  if (e.target.dataset.caption) {
+    const p = byId(e.target.dataset.caption);
+    api(`/api/posts/${encodeURIComponent(p.id)}/update`, { caption: e.target.elements.caption.value })
+      .then(() => { $("sheet").dataset.mode = ""; toast("Caption saved"); return load(true); }, (err) => toast(`Couldn't save: ${err.message}`));
+  }
+});
+document.addEventListener("input", (e) => {
+  const f = e.target.closest?.("[data-caption]");
+  if (!f) return;
+  f.dataset.dirty = "1";
+  f.querySelector("button").hidden = false;
 });
 document.addEventListener("change", (e) => {
   if (e.target.id !== "files") return;

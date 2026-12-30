@@ -2,5 +2,6 @@ config.json
 queue/
 posted/
 failed/
+removed/
 logs/
 .DS_Store

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parsePost, dueAt, duePosts, loadAll, markPosted, markFailed, reschedule, createPost } from "../lib/queue.mjs";
+import { parsePost, dueAt, duePosts, loadAll, markPosted, markFailed, reschedule, createPost, updatePost, removePost } from "../lib/queue.mjs";
 
 const config = {
   pickups: { morning: "09:00", evening: "18:00" },
@@ -99,4 +99,21 @@ test("createPost writes a valid folder that the queue picks up", () => {
   assert.equal(duePosts(root, config, new Date(2027, 0, 5, 9, 0)).length, 2);
   assert.throws(() => createPost(root, config, { ...post, files: [{ name: "x.exe", data: "" }] }), /media must be/);
   assert.throws(() => createPost(root, config, { ...post, account: "other" }), /account must be/);
+});
+
+test("updatePost edits caption, title and status; removePost takes it off the calendar", () => {
+  const root = repo([["a", front("2027-01-05", "morning", "draft")]]);
+  updatePost(root, "a", { caption: "New words\n\n#tag", status: "approved", title: "Hello" });
+  let [p] = loadAll(root, config);
+  assert.equal(p.caption, "New words\n\n#tag");
+  assert.equal(p.status, "approved");
+  assert.equal(p.title, "Hello");
+  updatePost(root, "a", { status: "draft" });
+  [p] = loadAll(root, config);
+  assert.equal(p.status, "draft");
+  assert.equal(p.caption, "New words\n\n#tag");
+  assert.throws(() => updatePost(root, "a", { status: "posted" }), /draft or approved/);
+  removePost(root, "a");
+  assert.deepEqual(loadAll(root, config), []);
+  assert.ok(fs.existsSync(path.join(root, "removed", "a", "post.md")));
 });
