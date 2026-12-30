@@ -39,7 +39,7 @@ A post goes out at the first pickup at or after its date and slot. If the comput
 
 ## The web page
 
-Setup keeps the page running at http://localhost:4321: a calendar (day, week, month), a queue and a profile grid at http://localhost:4321.
+Setup keeps the page running at http://localhost:4321: a calendar (day, week, month), a queue and a profile grid.
 
 - **Reschedule:** drag a post to another day (it keeps its pickup), or to another pickup in week and day views. On a phone, open the post and use **Move to**. Only posts still in `queue/` can move, and never to a pickup that has passed. Moving edits `date` and `slot` in `post.md`; the folder keeps its name.
 - **Create:** **New post**, or the **+** in a calendar cell to start on that day and pickup. Add photos or videos, a caption and a type, then **Schedule** (`status: approved`) or **Save draft**.
