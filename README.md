@@ -12,7 +12,7 @@ failed/    posts Muse couldn't publish, with the reason. Move one back to queue/
 
 ## A post
 
-One folder per post in `queue/`. Name it however you like; date first keeps it sorted.
+One folder per post in `queue/`. Make it by hand or with **New post** on the web page, which writes the same folder. Name it however you like; date first keeps it sorted. The date in `post.md` is what counts, not the folder name.
 
 ```
 queue/2027-01-05-morning-beach/
@@ -36,6 +36,15 @@ The caption, exactly as it should appear. #hashtags
 ```
 
 A post goes out at the first pickup at or after its date and slot. If the computer was asleep at pickup time, it goes out at the next one. The web page flags any post that can't go out, such as one with a missing image or an unknown slot.
+
+## The web page
+
+`node bin/muse-social.mjs serve` opens a calendar (day, week, month), a queue and a profile grid at http://localhost:4321.
+
+- **Reschedule:** drag a post to another day (it keeps its pickup), or to another pickup in week and day views. On a phone, open the post and use **Move to**. Only posts still in `queue/` can move, and never to a pickup that has passed. Moving edits `date` and `slot` in `post.md`; the folder keeps its name.
+- **Create:** **New post**, or the **+** in a calendar cell to start on that day and pickup. Add photos or videos, a caption and a type, then **Schedule** (`status: approved`) or **Save draft**.
+
+The page listens on localhost only. Anyone who can reach it can add and move posts, so share it only on a private network (for example with `tailscale serve`).
 
 ## Setup
 

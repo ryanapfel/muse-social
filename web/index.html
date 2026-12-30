@@ -189,6 +189,46 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .empty span { font-size: 13px; color: var(--muted); max-width: 340px; }
 code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--muted-bg); padding: 1px 4px; border-radius: 4px; }
 
+/* Drag to reschedule */
+.card[draggable="true"] { cursor: grab; }
+.card.dragging { opacity: .4; }
+.cell, .slotcell { position: relative; transition: background .1s; }
+.drop-ok { background: color-mix(in srgb, var(--blue-bg) 70%, transparent) !important; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--blue) 45%, transparent) !important; }
+.celltop { display: flex; align-items: center; justify-content: space-between; }
+.add { width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); opacity: 0; transition: opacity .1s; }
+.add svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.add:hover { background: var(--muted-bg); color: var(--fg); }
+.cell:hover .add, .slotcell:hover .add, .add:focus-visible { opacity: 1; }
+.slotcell .add { position: absolute; right: 4px; bottom: 4px; }
+@media (hover: none) { .add { display: none; } }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); display: inline-flex; align-items: center; gap: 4px; }
+.btn.primary:hover { background: color-mix(in srgb, var(--fg) 85%, var(--bg)); }
+.btn.primary svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2.25; stroke-linecap: round; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+/* Forms (new post, move) */
+.form { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 500; min-width: 0; }
+.field.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.input { width: 100%; font: inherit; font-size: 14px; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+.input:focus { outline: 2px solid color-mix(in srgb, var(--blue) 40%, transparent); outline-offset: -1px; border-color: transparent; }
+textarea.input { resize: vertical; min-height: 120px; line-height: 1.45; }
+.pick { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.pick .th { width: 72px; height: 90px; border-radius: 8px; flex-shrink: 0; position: relative; }
+.pick .th span { position: absolute; left: 4px; top: 4px; font-size: 10px; font-weight: 600; color: #fff; background: rgba(0,0,0,.55); border-radius: 4px; padding: 0 4px; }
+.addmedia { width: 72px; height: 90px; border: 1px dashed var(--line); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--muted); font-size: 11px; font-weight: 500; flex-shrink: 0; cursor: pointer; }
+.addmedia:hover { background: var(--soft); color: var(--fg); }
+.addmedia svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.addmedia.wide { width: 100%; height: 120px; font-size: 13px; }
+.hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+.err { font-size: 13px; color: var(--red); }
+.sheet footer { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.move { display: flex; gap: 6px; align-items: center; }
+.move .input { padding: 4px 8px; font-size: 13px; width: auto; }
+.move input.input { flex: 1; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); background: var(--fg); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 40; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
 @media (max-width: 720px) {
   .top { flex-wrap: wrap; padding: 0 16px; gap: 0; }
   .brand { order: 1; }
@@ -210,13 +250,14 @@ code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; background: va
   <header class="top">
     <div class="brand"><svg class="ig" viewBox="0 0 24 24" aria-hidden="true"><use href="#ig"/></svg>Posts</div>
     <nav class="tabs" id="tabs" aria-label="Views"></nav>
-    <div class="accounts" id="accounts"></div>
+    <div class="accounts"><span id="accounts" style="display:contents"></span><button class="btn primary" data-new=""><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New post</button></div>
   </header>
   <div class="bar" id="bar"></div>
   <main class="body" id="body"><div class="empty"><span>Loading…</span></div></main>
 </div>
 <div class="scrim" id="scrim"></div>
 <aside class="sheet" id="sheet" aria-label="Post details"></aside>
+<div class="toast" id="toast" role="status"></div>
 
 <svg width="0" height="0" style="position:absolute">
   <symbol id="ig" viewBox="0 0 24 24"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/></symbol>
@@ -234,6 +275,7 @@ const ICON = {
   check: `<svg class="mark" viewBox="0 0 24 24" style="stroke:#059669"><path d="M20 6 9 17l-5-5"/></svg>`,
   warn: `<svg class="mark" viewBox="0 0 24 24" style="stroke:#dc2626"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg>`,
   pencil: `<svg class="mark" viewBox="0 0 24 24" style="stroke:currentColor"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  plus: `<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>`,
   stack: `<svg class="multi" viewBox="0 0 24 24"><path d="M4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2m5-5h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-1V9a4 4 0 0 0-4-4H7V4a2 2 0 0 1 2-2"/></svg>`,
 };
 const DAY = 86400000;
@@ -251,6 +293,15 @@ const dayLabel = (d) => {
   return d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 };
 const TYPE = { post: "Post", carousel: "Carousel", reel: "Reel", story: "Story" };
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// The moment a date and slot are picked up, or null if the slot is unknown.
+function slotTime(date, slot) {
+  const t = data.pickups[slot];
+  if (!t || !date) return null;
+  const [y, mo, d] = date.split("-").map(Number), [h, m] = t.split(":").map(Number);
+  return new Date(y, mo - 1, d, h, m);
+}
+const canMove = (p) => p.folder === "queue";
 
 // What state a post is in, from the folders' point of view.
 function kind(p) {
@@ -303,12 +354,13 @@ function nextPickup() {
 function card(p, size) {
   const k = kind(p), w = when(p);
   const cls = `card ${size} ${k === "draft" ? "quiet" : ""} ${k === "failed" || k === "problem" ? "bad" : ""}`;
-  const says = esc(`${p.title}, ${w ? fmtTime(w) : "no time"}: ${LABEL[k]}`);
-  if (size === "xs") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">${IG}${mark(p)}<span class="tm num">${w ? short(w) : ""}</span><span class="t">${esc(p.title)}</span></button>`;
-  if (size === "lg") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">${thumb(p)}<div style="min-width:0;flex:1">
+  const says = esc(`${p.title}, ${w ? fmtTime(w) : "no time"}: ${LABEL[k]}${canMove(p) ? ". Drag to move" : ""}`);
+  const drag = canMove(p) ? ` draggable="true" data-drag="${esc(key(p))}"` : "";
+  if (size === "xs") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}"${drag}>${IG}${mark(p)}<span class="tm num">${w ? short(w) : ""}</span><span class="t">${esc(p.title)}</span></button>`;
+  if (size === "lg") return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}"${drag}>${thumb(p)}<div style="min-width:0;flex:1">
       <div class="row">${IG}<span class="tm num">${w ? fmtTime(w) : ""}</span><span style="color:var(--muted)">${TYPE[p.type] ?? p.type}${p.media.length > 1 ? ` · ${p.media.length}` : ""}</span><span class="push">${pill(p)}</span></div>
       <div class="t">${esc(p.title)}</div><div class="cap">${esc(p.caption) || "No caption"}</div></div></button>`;
-  return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}">
+  return `<button class="${cls}" data-open="${esc(key(p))}" title="${says}"${drag}>
     <div class="row">${IG}<span class="tm num">${w ? short(w) : ""}</span><span class="push" style="color:var(--muted)">${TYPE[p.type] ?? p.type}</span></div>
     <div class="t">${esc(p.title)}</div><div class="pills">${pill(p)}</div></button>`;
 }
@@ -326,8 +378,10 @@ function month() {
   const cells = days.map((d) => {
     const ps = postsOn(d);
     const more = ps.length > 3 ? `<button class="more" data-day="${d.toISOString()}">+${ps.length - 3} more</button>` : "";
-    return `<div class="cell ${d.getMonth() !== c.getMonth() ? "out" : ""} ${sameDay(d, today) ? "today" : ""}">
-      <div><span class="daynum num">${d.getDate()}</span></div>${ps.slice(0, 3).map((p) => card(p, "xs")).join("")}${more}</div>`;
+    const first = slots().find(([name]) => slotTime(ymd(d), name) > today)?.[0];
+    const add = first ? `<button class="add" data-new="${ymd(d)}|${esc(first)}" aria-label="New post on ${esc(d.toDateString())}">${ICON.plus}</button>` : "";
+    return `<div class="cell ${d.getMonth() !== c.getMonth() ? "out" : ""} ${sameDay(d, today) ? "today" : ""}" data-drop="${ymd(d)}">
+      <div class="celltop"><span class="daynum num">${d.getDate()}</span>${add}</div>${ps.slice(0, 3).map((p) => card(p, "xs")).join("")}${more}</div>`;
   }).join("");
   return `<div class="scroll"><div class="dow">${head}</div><div class="month">${cells}</div></div>`;
 }
@@ -343,7 +397,8 @@ function slotGrid(days) {
       const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m);
       const ps = data.posts.filter((p) => p.slot === name && when(p) && sameDay(when(p), d));
       const isNext = next && at.getTime() === next.getTime();
-      return `<div class="slotcell ${isNext ? "nextup" : ""}">${isNext ? `<span class="nexttag">Next pickup</span>` : ""}${ps.map((p) => card(p, lg ? "lg" : "sm")).join("")}</div>`;
+      const add = at > today ? `<button class="add" data-new="${ymd(d)}|${esc(name)}" aria-label="New ${esc(name)} post on ${esc(d.toDateString())}">${ICON.plus}</button>` : "";
+      return `<div class="slotcell ${isNext ? "nextup" : ""}" data-drop="${ymd(d)}|${esc(name)}">${isNext ? `<span class="nexttag">Next pickup</span>` : ""}${ps.map((p) => card(p, lg ? "lg" : "sm")).join("")}${add}</div>`;
     }).join("");
     return `<div class="slotname"><b>${esc(name)}</b><span class="num">${label}</span></div>${cells}`;
   }).join("");
@@ -411,8 +466,14 @@ function grid() {
 
 // --- Detail sheet --------------------------------------------------------------
 function sheet() {
+  if (state.open === "new") {
+    document.body.classList.add("open");
+    if ($("sheet").dataset.mode !== "new") newForm(); // keep what's typed across refreshes
+    return;
+  }
   const p = state.open && byId(state.open);
   document.body.classList.toggle("open", !!p);
+  $("sheet").dataset.mode = "";
   if (!p) return;
   const w = when(p), k = kind(p);
   const media = p.media.map((f) => isVideo(f) ? `<video src="${mediaUrl(p, f)}" controls playsinline preload="metadata"></video>` : `<img src="${mediaUrl(p, f)}" alt="">`).join("");
@@ -424,9 +485,116 @@ function sheet() {
   $("sheet").innerHTML = `<header>${IG}<b>${esc(p.title)}</b>${pill(p)}<button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></header>
     <div class="content">${media ? `<div class="media">${media}</div>` : ""}${note}
     <dl class="facts"><dt>When</dt><dd class="num">${w ? `${dayLabel(w)}, ${fmtTime(w)} (${esc(p.slot)})` : "No date"}</dd>
-      <dt>Account</dt><dd>${esc(p.handle ?? p.account)}</dd><dt>Type</dt><dd>${TYPE[p.type] ?? esc(p.type)}${p.media.length > 1 ? `, ${p.media.length} files` : ""}</dd></dl>
+      <dt>Account</dt><dd>${esc(p.handle ?? p.account)}</dd><dt>Type</dt><dd>${TYPE[p.type] ?? esc(p.type)}${p.media.length > 1 ? `, ${p.media.length} files` : ""}</dd>
+      ${canMove(p) ? `<dt>Move to</dt><dd><form class="move" data-move="${esc(key(p))}"><input class="input num" type="date" name="date" value="${esc(p.date ?? "")}" required>
+        <select class="input" name="slot">${slots().map(([n, t]) => `<option value="${esc(n)}" ${n === p.slot ? "selected" : ""}>${esc(n)}</option>`).join("")}</select><button class="btn">Move</button></form></dd>` : ""}</dl>
     ${p.type === "story" ? "" : `<div class="caption">${esc(p.caption) || "<span style='color:var(--muted)'>No caption</span>"}</div>`}
     <div class="path">${esc(p.folder)}/${esc(p.id)}/</div></div>`;
+}
+
+// --- Writing: move and create --------------------------------------------------
+function toast(msg) {
+  $("toast").textContent = msg;
+  $("toast").classList.add("show");
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $("toast").classList.remove("show"), 3500);
+}
+
+async function api(path, body) {
+  const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-muse-social": "1" }, body: JSON.stringify(body) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `Request failed (${res.status})`);
+  return out;
+}
+
+// Why a post can't go to this date and slot, or "" if it can.
+function moveBlocked(date, slot) {
+  const at = slotTime(date, slot);
+  if (!at) return "Pick a pickup slot";
+  if (at <= new Date()) return "That pickup has already passed";
+  return "";
+}
+
+async function move(id, date, slot) {
+  const p = byId(id);
+  if (!p || (p.date === date && p.slot === slot)) return;
+  const why = moveBlocked(date, slot);
+  if (why) return toast(why);
+  Object.assign(p, { date, slot, dueAt: slotTime(date, slot).toISOString() }); // show it right away
+  render();
+  try {
+    await api(`/api/posts/${encodeURIComponent(p.id)}/reschedule`, { date, slot });
+    toast(`Moved to ${dayLabel(slotTime(date, slot))}, ${fmtTime(slotTime(date, slot))}`);
+  } catch (e) { toast(`Couldn't move it: ${e.message}`); }
+  load(true);
+}
+
+let form = { files: [] };
+function newForm() {
+  const next = nextPickup();
+  const nextSlot = next && slots().find(([, t]) => t === `${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`)?.[0];
+  const date = state.prefill?.date || (next ? ymd(next) : ymd(new Date()));
+  const slot = state.prefill?.slot || nextSlot || slots()[0]?.[0];
+  const accounts = Object.entries(data.accounts);
+  form = { files: [] };
+  $("sheet").dataset.mode = "new";
+  $("sheet").innerHTML = `<header>${IG}<b>New post</b><button class="icon-btn" data-close aria-label="Close">${ICON.x}</button></header>
+    <form class="content form" id="newpost" novalidate>
+      <div class="field">Photos or videos<div class="pick" id="pick"></div>
+        <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/heic,.heic,video/mp4,video/quicktime" multiple hidden>
+        <span class="hint">Two or more make a carousel, in the order you pick them.</span></div>
+      <label class="field">Title<input class="input" name="title" placeholder="Shown on this page only" autocomplete="off"></label>
+      <div class="field row2"><label class="field">Day<input class="input num" type="date" name="date" value="${esc(date)}" min="${ymd(new Date())}" required></label>
+        <label class="field">Pickup<select class="input" name="slot">${slots().map(([n, t]) => `<option value="${esc(n)}" ${n === slot ? "selected" : ""}>${esc(n)} · ${esc(short(slotTime("2000-01-01", n)))}</option>`).join("")}</select></label></div>
+      <div class="field row2"><label class="field">Type<select class="input" name="type">${Object.entries(TYPE).map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
+        ${accounts.length > 1 ? `<label class="field">Account<select class="input" name="account">${accounts.map(([n, a]) => `<option value="${esc(n)}">${esc(a.handle ?? n)}</option>`).join("")}</select></label>`
+          : `<input type="hidden" name="account" value="${esc(accounts[0]?.[0] ?? "")}"><div class="field">Account<span class="input" style="color:var(--muted)">${esc(accounts[0]?.[1].handle ?? "None in config.json")}</span></div>`}</div>
+      <label class="field">Caption<textarea class="input" name="caption" placeholder="Exactly as it should appear on Instagram. #hashtags"></textarea></label>
+      <div class="err" id="formerr" role="alert"></div>
+    </form>
+    <footer><button class="btn" form="newpost" data-status="draft">Save draft</button><button class="btn primary" form="newpost" data-status="approved">Schedule</button></footer>`;
+  drawPicked();
+}
+
+function drawPicked() {
+  const tiles = form.files.map((f, i) => {
+    const url = URL.createObjectURL(f);
+    const inner = f.type.startsWith("video/") ? `<video src="${url}#t=0.5" muted playsinline preload="metadata"></video>` : `<img src="${url}" alt="">`;
+    return `<div class="th">${inner}${form.files.length > 1 ? `<span>${i + 1}</span>` : ""}</div>`;
+  }).join("");
+  const addLabel = form.files.length ? "Replace" : "Add photos or videos";
+  $("pick").innerHTML = `${tiles}<label class="addmedia ${form.files.length ? "" : "wide"}" for="files">${ICON.plus.replace("<svg", '<svg aria-hidden="true"')}${addLabel}</label>`;
+}
+
+const toBase64 = (file) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result).split(",")[1] ?? "");
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(file);
+});
+
+async function submitNew(status, button) {
+  const f = new FormData($("newpost"));
+  const post = Object.fromEntries(["title", "date", "slot", "type", "account", "caption"].map((k) => [k, String(f.get(k) ?? "")]));
+  const why = !form.files.length ? "Add at least one photo or video"
+    : post.type === "carousel" && form.files.length < 2 ? "A carousel needs at least 2 files"
+    : !post.date ? "Pick a day" : moveBlocked(post.date, post.slot);
+  $("formerr").textContent = why;
+  if (why) return;
+  const buttons = $("sheet").querySelectorAll("footer .btn");
+  buttons.forEach((b) => (b.disabled = true));
+  button.textContent = form.files.length ? "Uploading…" : "Saving…";
+  try {
+    const files = await Promise.all(form.files.map(async (file) => ({ name: file.name, data: await toBase64(file) })));
+    const { id } = await api("/api/posts", { ...post, status, files });
+    state.open = `queue/${id}`;
+    toast(status === "draft" ? "Saved as a draft" : `Scheduled for ${dayLabel(slotTime(post.date, post.slot))}, ${fmtTime(slotTime(post.date, post.slot))}`);
+    await load(true);
+  } catch (e) {
+    $("formerr").textContent = `Couldn't save: ${e.message}`;
+    buttons.forEach((b) => (b.disabled = false));
+    button.textContent = status === "draft" ? "Save draft" : "Schedule";
+  }
 }
 
 // --- Shell ---------------------------------------------------------------------
@@ -456,8 +624,15 @@ function render() {
 }
 
 document.addEventListener("click", (e) => {
-  const t = e.target.closest("[data-tab],[data-view],[data-step],[data-today],[data-open],[data-close],[data-filter],[data-day],#scrim");
+  const t = e.target.closest("[data-tab],[data-view],[data-step],[data-today],[data-open],[data-close],[data-filter],[data-day],[data-new],#scrim");
   if (!t) return;
+  if ("new" in t.dataset) {
+    const [date, slot] = t.dataset.new.split("|");
+    state.prefill = { date, slot };
+    state.open = "new";
+    $("sheet").dataset.mode = "";
+    return render();
+  }
   if (t.dataset.tab) state.tab = t.dataset.tab;
   else if (t.dataset.view) state.view = t.dataset.view;
   else if (t.dataset.step) return step(Number(t.dataset.step));
@@ -470,10 +645,68 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.open) { state.open = null; render(); } });
 
-async function load() {
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (e.target.id === "newpost") return submitNew(e.submitter?.dataset.status === "approved" ? "approved" : "draft", e.submitter ?? e.target);
+  if (e.target.dataset.move) {
+    const f = new FormData(e.target);
+    move(e.target.dataset.move, String(f.get("date")), String(f.get("slot")));
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "files") return;
+  form.files = [...e.target.files];
+  const type = $("newpost").elements.type;
+  type.value = form.files.length > 1 ? "carousel" : form.files[0]?.type.startsWith("video/") ? "reel" : "post";
+  drawPicked();
+  $("formerr").textContent = "";
+});
+
+// Drag a card onto a day (keeps its pickup) or onto a pickup slot (week and day views).
+let dragging = null;
+const target = (el) => {
+  const cell = el.closest?.("[data-drop]");
+  if (!cell || !dragging) return null;
+  const [date, slot = dragging.slot in data.pickups ? dragging.slot : slots()[0]?.[0]] = cell.dataset.drop.split("|");
+  return { cell, date, slot, ok: !moveBlocked(date, slot) };
+};
+document.addEventListener("dragstart", (e) => {
+  const el = e.target.closest?.("[data-drag]");
+  if (!el) return;
+  dragging = byId(el.dataset.drag);
+  e.dataTransfer.effectAllowed = "move";
+  e.dataTransfer.setData("text/plain", el.dataset.drag);
+  requestAnimationFrame(() => el.classList.add("dragging"));
+});
+document.addEventListener("dragover", (e) => {
+  const t = target(e.target);
+  document.querySelectorAll(".drop-ok").forEach((c) => c !== t?.cell && c.classList.remove("drop-ok"));
+  if (!t?.ok) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "move";
+  t.cell.classList.add("drop-ok");
+});
+// Moving redraws the calendar, so the dragged card is gone before dragend fires. End the drag here first.
+function endDrag() {
+  dragging = null;
+  document.querySelectorAll(".drop-ok, .dragging").forEach((c) => c.classList.remove("drop-ok", "dragging"));
+  if (load.pending) { load.pending = false; load(true); }
+}
+document.addEventListener("drop", (e) => {
+  const t = target(e.target);
+  if (!t) return;
+  e.preventDefault();
+  const id = key(dragging);
+  endDrag();
+  move(id, t.date, t.slot);
+});
+document.addEventListener("dragend", endDrag);
+
+async function load(force) {
+  if (dragging) { load.pending = true; return; } // a redraw mid-drag would drop the card being dragged
   try {
     const text = await (await fetch("/api/posts")).text();
-    if (text === load.last) return; // redraw only on a change, so scroll and open panels stay put
+    if (text === load.last && !force) return; // redraw only on a change, so scroll and open panels stay put
     load.last = text;
     data = JSON.parse(text);
     render();

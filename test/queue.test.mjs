@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { parsePost, dueAt, duePosts, loadAll, markPosted, markFailed } from "../lib/queue.mjs";
+import { parsePost, dueAt, duePosts, loadAll, markPosted, markFailed, reschedule, createPost } from "../lib/queue.mjs";
 
 const config = {
   pickups: { morning: "09:00", evening: "18:00" },
@@ -67,4 +67,36 @@ test("done and fail move the post out of the queue and record the result", () =>
   assert.equal(byId.b.result.reason, "needs approval");
   assert.throws(() => markPosted(root, "a"), /no post named a/);
   assert.throws(() => markPosted(root, "../x"), /bad post id/);
+});
+
+test("reschedule edits date and slot, keeps comments and the page title", () => {
+  const root = repo([["2027-01-05-morning-beach-day", front("2027-01-05", "morning")]]);
+  reschedule(root, config, "2027-01-05-morning-beach-day", "2027-01-09", "evening");
+  const text = fs.readFileSync(path.join(root, "queue", "2027-01-05-morning-beach-day", "post.md"), "utf8");
+  assert.match(text, /status: approved  # comment/);
+  assert.match(text, /Caption for 2027-01-05-morning-beach-day\n#tag$/);
+  const [p] = loadAll(root, config);
+  assert.equal(p.date, "2027-01-09");
+  assert.equal(p.slot, "evening");
+  assert.equal(p.title, "Beach day");
+  assert.throws(() => reschedule(root, config, "2027-01-05-morning-beach-day", "2027-01-09", "lunch"), /slot must be/);
+  assert.throws(() => reschedule(root, config, "nope", "2027-01-09", "evening"), /no post named/);
+  assert.throws(() => reschedule(root, config, "../x", "2027-01-09", "evening"), /bad post id/);
+});
+
+test("createPost writes a valid folder that the queue picks up", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "muse-social-"));
+  const post = { title: "Beach day #1", date: "2027-01-05", slot: "morning", account: "main", type: "carousel", status: "approved",
+    caption: "Sun.\n\n#beach", files: [{ name: "IMG_2.JPG", data: "eA==" }, { name: "b.mov", data: "eA==" }] };
+  const id = createPost(root, config, post);
+  assert.equal(id, "2027-01-05-morning-beach-day-1");
+  assert.equal(createPost(root, config, post), id + "-2");
+  const [p] = loadAll(root, config);
+  assert.equal(p.title, "Beach day 1");
+  assert.deepEqual(p.media, ["01.jpg", "02.mov"]);
+  assert.equal(p.caption, "Sun.\n\n#beach");
+  assert.deepEqual(p.problems, []);
+  assert.equal(duePosts(root, config, new Date(2027, 0, 5, 9, 0)).length, 2);
+  assert.throws(() => createPost(root, config, { ...post, files: [{ name: "x.exe", data: "" }] }), /media must be/);
+  assert.throws(() => createPost(root, config, { ...post, account: "other" }), /account must be/);
 });
